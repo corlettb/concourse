@@ -12,6 +12,16 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+type prefetchTrackingVariables struct {
+	vars.StaticVariables
+	prefetchedRefs []vars.Reference
+}
+
+func (v *prefetchTrackingVariables) Prefetch(refs []vars.Reference) error {
+	v.prefetchedRefs = append(v.prefetchedRefs, refs...)
+	return nil
+}
+
 var _ = Describe("RunState", func() {
 	var (
 		stepper     exec.Stepper
@@ -227,6 +237,20 @@ var _ = Describe("RunState", func() {
 				{Path: "k3"},
 			}))
 			Expect(err).ToNot(HaveOccurred())
+		})
+	})
+
+	Describe("Prefetch", func() {
+		It("delegates to wrapped credential vars prefetcher", func() {
+			trackingVars := &prefetchTrackingVariables{
+				StaticVariables: vars.StaticVariables{"k1": "v1"},
+			}
+
+			state = exec.NewRunState(stepper, trackingVars)
+
+			err := state.(vars.VariablesPrefetcher).Prefetch([]vars.Reference{{Path: "k1"}, {Source: ".", Path: "local-only"}})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(trackingVars.prefetchedRefs).To(Equal([]vars.Reference{{Path: "k1"}}))
 		})
 	})
 

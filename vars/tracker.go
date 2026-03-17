@@ -78,6 +78,15 @@ func (t *CredVarsTracker) List() ([]Reference, error) {
 	return t.CredVars.List()
 }
 
+func (t *CredVarsTracker) Prefetch(refs []Reference) error {
+	prefetcher, ok := t.CredVars.(VariablesPrefetcher)
+	if !ok {
+		return nil
+	}
+
+	return prefetcher.Prefetch(refs)
+}
+
 // TrackedVarsMap is a TrackedVarsIterator which populates interpolated secrets into a map.
 // If there are multiple secrets with the same name, it only keeps the first value.
 type TrackedVarsMap map[string]string

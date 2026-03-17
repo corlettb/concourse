@@ -61,3 +61,53 @@ func (sl VariableLookupFromSecrets) get(path string) (any, bool, error) {
 func (sl VariableLookupFromSecrets) List() ([]vars.Reference, error) {
 	return nil, nil
 }
+
+func (sl VariableLookupFromSecrets) Prefetch(refs []vars.Reference) error {
+	if _, ok := sl.Secrets.(*CachedSecrets); !ok {
+		return nil
+	}
+
+	batchGetter, ok := sl.Secrets.(BatchGetSecretsWithParams)
+	if !ok {
+		return nil
+	}
+
+	secretPaths := map[string]struct{}{}
+
+	if len(sl.LookupPaths) == 0 {
+		for _, ref := range refs {
+			if ref.Source != "" {
+				continue
+			}
+
+			secretPaths[ref.Path] = struct{}{}
+		}
+	} else {
+		for _, ref := range refs {
+			if ref.Source != "" {
+				continue
+			}
+
+			for _, rule := range sl.LookupPaths {
+				secretPath, err := rule.VariableToSecretPath(ref.Path)
+				if err != nil {
+					return err
+				}
+
+				secretPaths[secretPath] = struct{}{}
+			}
+		}
+	}
+
+	if len(secretPaths) == 0 {
+		return nil
+	}
+
+	paths := make([]string, 0, len(secretPaths))
+	for path := range secretPaths {
+		paths = append(paths, path)
+	}
+
+	_, err := batchGetter.GetBatchWithParams(paths, sl.Context)
+	return err
+}

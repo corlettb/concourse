@@ -7,6 +7,25 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
+type prefetchTrackingVars struct {
+	values         vars.StaticVariables
+	prefetchedRefs []vars.Reference
+	prefetchErr    error
+}
+
+func (v *prefetchTrackingVars) Get(ref vars.Reference) (any, bool, error) {
+	return v.values.Get(ref)
+}
+
+func (v *prefetchTrackingVars) List() ([]vars.Reference, error) {
+	return v.values.List()
+}
+
+func (v *prefetchTrackingVars) Prefetch(refs []vars.Reference) error {
+	v.prefetchedRefs = append(v.prefetchedRefs, refs...)
+	return v.prefetchErr
+}
+
 var _ = Describe("Template", func() {
 	var (
 		paramPayload  []byte
@@ -319,6 +338,55 @@ jobs:
 		result, err := vars.NewTemplateResolver(byteSlice, []vars.Variables{variables}).Resolve(false)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result).To(Equal([]byte("(()\n")))
+	})
+
+	It("prefetches unique variable references before interpolation", func() {
+		byteSlice := []byte("((key))=((key)) ((obj.value))")
+		trackingVars := &prefetchTrackingVars{
+			values: vars.StaticVariables{
+				"key": "foo",
+				"obj": map[string]any{"value": "bar"},
+			},
+		}
+
+		result, err := vars.NewTemplateResolver(byteSlice, []vars.Variables{trackingVars}).Resolve(false)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result).To(Equal([]byte("foo=foo bar\n")))
+
+		prefetched := map[string]struct{}{}
+		for _, ref := range trackingVars.prefetchedRefs {
+			prefetched[ref.String()] = struct{}{}
+		}
+
+		Expect(prefetched).To(HaveKey("key"))
+		Expect(prefetched).To(HaveKey("obj.value"))
+		Expect(prefetched).To(HaveLen(2))
+	})
+
+	It("returns a prefetch error", func() {
+		byteSlice := []byte("((key))")
+		trackingVars := &prefetchTrackingVars{
+			values: vars.StaticVariables{
+				"key": "foo",
+			},
+			prefetchErr: vars.UndefinedVarsError{Vars: []string{"key"}},
+		}
+
+		_, err := vars.NewTemplateResolver(byteSlice, []vars.Variables{trackingVars}).Resolve(false)
+		Expect(err).To(HaveOccurred())
+	})
+
+	It("does not prefetch when YAML cannot be parsed", func() {
+		byteSlice := []byte("key: [((a))")
+		trackingVars := &prefetchTrackingVars{
+			values: vars.StaticVariables{
+				"a": "x",
+			},
+		}
+
+		_, err := vars.NewTemplateResolver(byteSlice, []vars.Variables{trackingVars}).Resolve(false)
+		Expect(err).To(HaveOccurred())
+		Expect(trackingVars.prefetchedRefs).To(BeEmpty())
 	})
 
 })

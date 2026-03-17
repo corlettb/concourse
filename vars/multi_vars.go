@@ -35,3 +35,18 @@ func (m MultiVars) List() ([]Reference, error) {
 
 	return allRefs, nil
 }
+
+func (m MultiVars) Prefetch(refs []Reference) error {
+	for _, vars := range m.varss {
+		prefetcher, ok := vars.(VariablesPrefetcher)
+		if !ok {
+			continue
+		}
+
+		if err := prefetcher.Prefetch(refs); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

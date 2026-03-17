@@ -3,6 +3,7 @@ package creds
 import (
 	"encoding/json"
 
+	"github.com/concourse/concourse/atc"
 	"github.com/concourse/concourse/vars"
 	"sigs.k8s.io/yaml"
 )
@@ -16,7 +17,8 @@ func evaluate(variablesResolver vars.Variables, in, out any) error {
 	tpl := vars.NewTemplate(byteParams)
 
 	bytes, err := tpl.Evaluate(variablesResolver, vars.EvaluateOpts{
-		ExpectAllKeys: true,
+		ExpectAllKeys:  true,
+		EnablePrefetch: boolPtr(atc.EnableSecretVarPrefetch),
 	})
 	if err != nil {
 		return err
@@ -28,4 +30,8 @@ func evaluate(variablesResolver vars.Variables, in, out any) error {
 func useJSONNumber(decoder *json.Decoder) *json.Decoder {
 	decoder.UseNumber()
 	return decoder
+}
+
+func boolPtr(v bool) *bool {
+	return &v
 }

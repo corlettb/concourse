@@ -18,6 +18,7 @@ type Template struct {
 type EvaluateOpts struct {
 	ExpectAllKeys     bool
 	ExpectAllVarsUsed bool
+	EnablePrefetch    *bool
 }
 
 func NewTemplate(bytes []byte) Template {
@@ -49,6 +50,15 @@ func (t Template) Evaluate(vars Variables, opts EvaluateOpts) ([]byte, error) {
 		return []byte{}, err
 	}
 
+	if opts.prefetchEnabled() {
+		if prefetcher, ok := vars.(VariablesPrefetcher); ok {
+			refs := t.extractRefsFromNode(obj)
+			if err := prefetcher.Prefetch(refs); err != nil {
+				return []byte{}, err
+			}
+		}
+	}
+
 	obj, err = t.interpolateRoot(obj, newVarsTracker(vars, opts.ExpectAllKeys, opts.ExpectAllVarsUsed))
 	if err != nil {
 		return []byte{}, err
@@ -60,6 +70,50 @@ func (t Template) Evaluate(vars Variables, opts EvaluateOpts) ([]byte, error) {
 	}
 
 	return bytes, nil
+}
+
+func (opts EvaluateOpts) prefetchEnabled() bool {
+	if opts.EnablePrefetch == nil {
+		return true
+	}
+
+	return *opts.EnablePrefetch
+}
+
+func (t Template) extractRefsFromNode(node any) []Reference {
+	refsByName := map[string]Reference{}
+	t.collectRefsFromNode(node, refsByName)
+
+	refs := make([]Reference, 0, len(refsByName))
+	for _, ref := range refsByName {
+		refs = append(refs, ref)
+	}
+
+	return refs
+}
+
+func (t Template) collectRefsFromNode(node any, refsByName map[string]Reference) {
+	switch typedNode := node.(type) {
+	case map[any]any:
+		for k, v := range typedNode {
+			t.collectRefsFromNode(k, refsByName)
+			t.collectRefsFromNode(v, refsByName)
+		}
+	case []any:
+		for _, item := range typedNode {
+			t.collectRefsFromNode(item, refsByName)
+		}
+	case string:
+		i := interpolator{}
+		for _, name := range i.extractVarNames(typedNode) {
+			ref, err := ParseReference(name)
+			if err != nil {
+				continue
+			}
+
+			refsByName[ref.String()] = ref
+		}
+	}
 }
 
 func (t Template) interpolateRoot(obj any, tracker varsTracker) (any, error) {

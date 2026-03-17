@@ -25,6 +25,21 @@ type FakeSsmAPI struct {
 		result1 *ssma.GetParameterOutput
 		result2 error
 	}
+	GetParametersStub        func(context.Context, *ssma.GetParametersInput, ...func(*ssma.Options)) (*ssma.GetParametersOutput, error)
+	getParametersMutex       sync.RWMutex
+	getParametersArgsForCall []struct {
+		arg1 context.Context
+		arg2 *ssma.GetParametersInput
+		arg3 []func(*ssma.Options)
+	}
+	getParametersReturns struct {
+		result1 *ssma.GetParametersOutput
+		result2 error
+	}
+	getParametersReturnsOnCall map[int]struct {
+		result1 *ssma.GetParametersOutput
+		result2 error
+	}
 	GetParametersByPathStub        func(context.Context, *ssma.GetParametersByPathInput, ...func(*ssma.Options)) (*ssma.GetParametersByPathOutput, error)
 	getParametersByPathMutex       sync.RWMutex
 	getParametersByPathArgsForCall []struct {
@@ -110,6 +125,72 @@ func (fake *FakeSsmAPI) GetParameterReturnsOnCall(i int, result1 *ssma.GetParame
 	}{result1, result2}
 }
 
+func (fake *FakeSsmAPI) GetParameters(arg1 context.Context, arg2 *ssma.GetParametersInput, arg3 ...func(*ssma.Options)) (*ssma.GetParametersOutput, error) {
+	fake.getParametersMutex.Lock()
+	ret, specificReturn := fake.getParametersReturnsOnCall[len(fake.getParametersArgsForCall)]
+	fake.getParametersArgsForCall = append(fake.getParametersArgsForCall, struct {
+		arg1 context.Context
+		arg2 *ssma.GetParametersInput
+		arg3 []func(*ssma.Options)
+	}{arg1, arg2, arg3})
+	stub := fake.GetParametersStub
+	fakeReturns := fake.getParametersReturns
+	fake.recordInvocation("GetParameters", []interface{}{arg1, arg2, arg3})
+	fake.getParametersMutex.Unlock()
+	if stub != nil {
+		return stub(arg1, arg2, arg3...)
+	}
+	if specificReturn {
+		return ret.result1, ret.result2
+	}
+	return fakeReturns.result1, fakeReturns.result2
+}
+
+func (fake *FakeSsmAPI) GetParametersCallCount() int {
+	fake.getParametersMutex.RLock()
+	defer fake.getParametersMutex.RUnlock()
+	return len(fake.getParametersArgsForCall)
+}
+
+func (fake *FakeSsmAPI) GetParametersCalls(stub func(context.Context, *ssma.GetParametersInput, ...func(*ssma.Options)) (*ssma.GetParametersOutput, error)) {
+	fake.getParametersMutex.Lock()
+	defer fake.getParametersMutex.Unlock()
+	fake.GetParametersStub = stub
+}
+
+func (fake *FakeSsmAPI) GetParametersArgsForCall(i int) (context.Context, *ssma.GetParametersInput, []func(*ssma.Options)) {
+	fake.getParametersMutex.RLock()
+	defer fake.getParametersMutex.RUnlock()
+	argsForCall := fake.getParametersArgsForCall[i]
+	return argsForCall.arg1, argsForCall.arg2, argsForCall.arg3
+}
+
+func (fake *FakeSsmAPI) GetParametersReturns(result1 *ssma.GetParametersOutput, result2 error) {
+	fake.getParametersMutex.Lock()
+	defer fake.getParametersMutex.Unlock()
+	fake.GetParametersStub = nil
+	fake.getParametersReturns = struct {
+		result1 *ssma.GetParametersOutput
+		result2 error
+	}{result1, result2}
+}
+
+func (fake *FakeSsmAPI) GetParametersReturnsOnCall(i int, result1 *ssma.GetParametersOutput, result2 error) {
+	fake.getParametersMutex.Lock()
+	defer fake.getParametersMutex.Unlock()
+	fake.GetParametersStub = nil
+	if fake.getParametersReturnsOnCall == nil {
+		fake.getParametersReturnsOnCall = make(map[int]struct {
+			result1 *ssma.GetParametersOutput
+			result2 error
+		})
+	}
+	fake.getParametersReturnsOnCall[i] = struct {
+		result1 *ssma.GetParametersOutput
+		result2 error
+	}{result1, result2}
+}
+
 func (fake *FakeSsmAPI) GetParametersByPath(arg1 context.Context, arg2 *ssma.GetParametersByPathInput, arg3 ...func(*ssma.Options)) (*ssma.GetParametersByPathOutput, error) {
 	fake.getParametersByPathMutex.Lock()
 	ret, specificReturn := fake.getParametersByPathReturnsOnCall[len(fake.getParametersByPathArgsForCall)]
@@ -181,6 +262,8 @@ func (fake *FakeSsmAPI) Invocations() map[string][][]interface{} {
 	defer fake.invocationsMutex.RUnlock()
 	fake.getParameterMutex.RLock()
 	defer fake.getParameterMutex.RUnlock()
+	fake.getParametersMutex.RLock()
+	defer fake.getParametersMutex.RUnlock()
 	fake.getParametersByPathMutex.RLock()
 	defer fake.getParametersByPathMutex.RUnlock()
 	copiedInvocations := map[string][][]interface{}{}

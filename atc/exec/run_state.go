@@ -67,6 +67,10 @@ func (state *runState) List() ([]vars.Reference, error) {
 	return state.vars.List()
 }
 
+func (state *runState) Prefetch(refs []vars.Reference) error {
+	return state.vars.Prefetch(refs)
+}
+
 func (state *runState) IterateInterpolatedCreds(iter vars.TrackedVarsIterator) {
 	state.vars.IterateInterpolatedCreds(iter)
 }

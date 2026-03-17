@@ -3,6 +3,7 @@ package ssm_test
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"code.cloudfoundry.org/lager/v3/lagertest"
 
@@ -139,6 +140,38 @@ var _ = Describe("Ssm", func() {
 			Expect(err).To(BeNil())
 		})
 	})
+
+	Describe("GetBatchWithParams()", func() {
+		It("fetches parameters in chunks of 10", func() {
+			mockService.GetParametersStub = getParametersStub(func(names []string) (*ssm.GetParametersOutput, error) {
+				output := &ssm.GetParametersOutput{}
+				for _, name := range names {
+					if strings.HasSuffix(name, "/found") {
+						output.Parameters = append(output.Parameters, types.Parameter{Name: aws.String(name), Value: aws.String("value-of-" + name)})
+					}
+				}
+
+				return output, nil
+			})
+
+			paths := []string{}
+			for i := 0; i < 11; i++ {
+				suffix := "/missing"
+				if i%2 == 0 {
+					suffix = "/found"
+				}
+				paths = append(paths, fmt.Sprintf("/concourse/alpha/path-%d%s", i, suffix))
+			}
+
+			results, err := ssmAccess.GetBatchWithParams(paths, creds.SecretLookupParams{})
+			Expect(err).To(BeNil())
+			Expect(mockService.GetParametersCallCount()).To(Equal(2))
+
+			Expect(results["/concourse/alpha/path-0/found"].Found).To(BeTrue())
+			Expect(results["/concourse/alpha/path-0/found"].Value).To(Equal("value-of-/concourse/alpha/path-0/found"))
+			Expect(results["/concourse/alpha/path-1/missing"].Found).To(BeFalse())
+		})
+	})
 })
 
 func getParameterStub(f func(string) (*ssm.GetParameterOutput, error)) func(context.Context, *ssm.GetParameterInput, ...func(*ssm.Options)) (*ssm.GetParameterOutput, error) {
@@ -160,5 +193,14 @@ func getParametersByPathStub(f func(string) (*ssm.GetParametersByPathOutput, err
 		Expect(params.WithDecryption).To(PointTo(Equal(true)))
 		Expect(params.MaxResults).To(PointTo(BeEquivalentTo(10)))
 		return f(*params.Path)
+	}
+}
+
+func getParametersStub(f func([]string) (*ssm.GetParametersOutput, error)) func(context.Context, *ssm.GetParametersInput, ...func(*ssm.Options)) (*ssm.GetParametersOutput, error) {
+	return func(ctx context.Context, params *ssm.GetParametersInput, optFns ...func(*ssm.Options)) (*ssm.GetParametersOutput, error) {
+		Expect(ctx).NotTo(BeNil())
+		Expect(params).NotTo(BeNil())
+		Expect(params.WithDecryption).To(PointTo(Equal(true)))
+		return f(params.Names)
 	}
 }

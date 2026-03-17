@@ -921,6 +921,7 @@ type alias FeatureFlags =
     , build_rerun : Bool
     , cache_streamed_volumes : Bool
     , resource_causality : Bool
+    , secret_var_prefetch : Bool
     }
 
 
@@ -930,6 +931,7 @@ defaultFeatureFlags =
     , build_rerun = False
     , cache_streamed_volumes = False
     , resource_causality = False
+    , secret_var_prefetch = False
     }
 
 

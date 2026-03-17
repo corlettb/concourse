@@ -5,6 +5,7 @@ var (
 	EnableBuildRerunWhenWorkerDisappears bool
 	EnableCacheStreamedVolumes           bool
 	EnableResourceCausality              bool
+	EnableSecretVarPrefetch              bool
 )
 
 func FeatureFlags() map[string]bool {
@@ -15,6 +16,7 @@ func FeatureFlags() map[string]bool {
 		"build_rerun":            EnableBuildRerunWhenWorkerDisappears,
 		"cache_streamed_volumes": EnableCacheStreamedVolumes,
 		"resource_causality":     EnableResourceCausality,
+		"secret_var_prefetch":    EnableSecretVarPrefetch,
 	}
 }
 

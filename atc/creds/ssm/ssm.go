@@ -19,6 +19,7 @@ import (
 //counterfeiter:generate . SsmAPI
 type SsmAPI interface {
 	GetParameter(ctx context.Context, params *ssm.GetParameterInput, optFns ...func(*ssm.Options)) (*ssm.GetParameterOutput, error)
+	GetParameters(ctx context.Context, params *ssm.GetParametersInput, optFns ...func(*ssm.Options)) (*ssm.GetParametersOutput, error)
 	GetParametersByPath(ctx context.Context, params *ssm.GetParametersByPathInput, optFns ...func(*ssm.Options)) (*ssm.GetParametersByPathOutput, error)
 }
 
@@ -127,4 +128,82 @@ func (s *Ssm) getParameterByPath(path string) (any, *time.Time, bool, error) {
 		return nil, nil, false, nil
 	}
 	return value, nil, true, nil
+}
+
+func (s *Ssm) GetBatchWithParams(secretPaths []string, _ creds.SecretLookupParams) (map[string]creds.BatchGetResult, error) {
+	ctx := context.TODO()
+
+	results := make(map[string]creds.BatchGetResult, len(secretPaths))
+	names := []string{}
+	seen := map[string]struct{}{}
+
+	for _, secretPath := range secretPaths {
+		if _, ok := seen[secretPath]; ok {
+			continue
+		}
+		seen[secretPath] = struct{}{}
+
+		results[secretPath] = creds.BatchGetResult{Found: false}
+		names = append(names, secretPath)
+	}
+
+	chunkCount := 0
+	if len(names) > 0 {
+		chunkCount = (len(names) + 9) / 10
+	}
+
+	s.log.Debug("ssm-batch-prefetch-start", lager.Data{
+		"requested_paths": len(secretPaths),
+		"unique_paths":    len(names),
+		"chunks":          chunkCount,
+	})
+
+	for i := 0; i < len(names); i += 10 {
+		end := i + 10
+		if end > len(names) {
+			end = len(names)
+		}
+
+		chunk := names[i:end]
+		s.log.Debug("ssm-batch-prefetch-chunk", lager.Data{
+			"chunk":      (i / 10) + 1,
+			"chunk_size": len(chunk),
+		})
+
+		out, err := s.api.GetParameters(ctx, &ssm.GetParametersInput{
+			Names:          chunk,
+			WithDecryption: aws.Bool(true),
+		})
+		if err != nil {
+			s.log.Error("ssm-batch-prefetch-failed", err, lager.Data{
+				"chunk":      (i / 10) + 1,
+				"chunk_size": len(chunk),
+			})
+			return nil, err
+		}
+
+		for _, param := range out.Parameters {
+			if param.Name == nil || param.Value == nil {
+				continue
+			}
+
+			results[*param.Name] = creds.BatchGetResult{Value: *param.Value, Found: true}
+		}
+	}
+
+	found := 0
+	for _, result := range results {
+		if result.Found {
+			found++
+		}
+	}
+
+	s.log.Debug("ssm-batch-prefetch-complete", lager.Data{
+		"requested_paths": len(secretPaths),
+		"unique_paths":    len(names),
+		"found":           found,
+		"missing":         len(results) - found,
+	})
+
+	return results, nil
 }

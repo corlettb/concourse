@@ -36,3 +36,33 @@ func (m NamedVariables) List() ([]Reference, error) {
 
 	return allRefs, nil
 }
+
+func (m NamedVariables) Prefetch(refs []Reference) error {
+	refsBySource := map[string][]Reference{}
+
+	for _, ref := range refs {
+		if ref.Source == "" {
+			continue
+		}
+
+		refsBySource[ref.Source] = append(refsBySource[ref.Source], ref.WithoutSource())
+	}
+
+	for source, sourceRefs := range refsBySource {
+		vars, ok := m[source]
+		if !ok {
+			continue
+		}
+
+		prefetcher, ok := vars.(VariablesPrefetcher)
+		if !ok {
+			continue
+		}
+
+		if err := prefetcher.Prefetch(sourceRefs); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

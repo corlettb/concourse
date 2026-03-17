@@ -86,3 +86,78 @@ func (cs *CachedSecrets) GetWithParams(secretPath string, context SecretLookupPa
 func (cs *CachedSecrets) NewSecretLookupPathsWithParams(context SecretLookupParams, allowRootPath bool) []SecretLookupPath {
 	return NewSecretLookupPathsWithParams(cs.secrets, context, allowRootPath)
 }
+
+func (cs *CachedSecrets) GetBatchWithParams(secretPaths []string, context SecretLookupParams) (map[string]BatchGetResult, error) {
+	results := make(map[string]BatchGetResult, len(secretPaths))
+	missing := []string{}
+	seen := map[string]struct{}{}
+
+	for _, path := range secretPaths {
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+
+		if cached, found := cs.cache.Get(path); found {
+			entry := cached.(CacheEntry)
+			results[path] = BatchGetResult{Value: entry.value, Expiration: entry.expiration, Found: entry.found}
+			continue
+		}
+
+		missing = append(missing, path)
+	}
+
+	if len(missing) == 0 {
+		return results, nil
+	}
+
+	underlyingBatchGetter, ok := cs.secrets.(BatchGetSecretsWithParams)
+	if ok {
+		batchResults, err := underlyingBatchGetter.GetBatchWithParams(missing, context)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, path := range missing {
+			result, found := batchResults[path]
+			if !found {
+				result = BatchGetResult{Found: false}
+			}
+
+			cs.cacheResult(path, result)
+			results[path] = result
+		}
+
+		return results, nil
+	}
+
+	for _, path := range missing {
+		value, expiration, found, err := GetWithParams(cs.secrets, path, context)
+		if err != nil {
+			return nil, err
+		}
+
+		result := BatchGetResult{Value: value, Expiration: expiration, Found: found}
+		cs.cacheResult(path, result)
+		results[path] = result
+	}
+
+	return results, nil
+}
+
+func (cs *CachedSecrets) cacheResult(secretPath string, result BatchGetResult) {
+	entry := CacheEntry{value: result.Value, expiration: result.Expiration, found: result.Found}
+
+	if result.Found {
+		duration := cs.cacheConfig.Duration
+		if result.Expiration != nil {
+			itemDuration := time.Until(*result.Expiration)
+			if itemDuration < duration && itemDuration > 0 {
+				duration = itemDuration
+			}
+		}
+		cs.cache.Set(secretPath, entry, duration)
+	} else {
+		cs.cache.Set(secretPath, entry, cs.cacheConfig.DurationNotFound)
+	}
+}

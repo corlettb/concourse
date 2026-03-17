@@ -41,7 +41,8 @@ var (
 	"build_rerun": false,
 	"cache_streamed_volumes": false,
 	"global_resources": false,
-	"resource_causality": false
+	"resource_causality": false,
+	"secret_var_prefetch": false
 }`
 
 	fakeWorkerPool          *apifakes.FakePool

@@ -53,3 +53,35 @@ func (rs RetryableSecrets) GetWithParams(secretPath string, context SecretLookup
 func (rs RetryableSecrets) NewSecretLookupPathsWithParams(context SecretLookupParams, allowRootPath bool) []SecretLookupPath {
 	return NewSecretLookupPathsWithParams(rs.secrets, context, allowRootPath)
 }
+
+func (rs RetryableSecrets) GetBatchWithParams(secretPaths []string, context SecretLookupParams) (map[string]BatchGetResult, error) {
+	underlyingBatchGetter, ok := rs.secrets.(BatchGetSecretsWithParams)
+	if !ok {
+		results := make(map[string]BatchGetResult, len(secretPaths))
+		for _, secretPath := range secretPaths {
+			value, expiration, found, err := rs.GetWithParams(secretPath, context)
+			if err != nil {
+				return nil, err
+			}
+			results[secretPath] = BatchGetResult{Value: value, Expiration: expiration, Found: found}
+		}
+		return results, nil
+	}
+
+	r := &retryhttp.DefaultRetryer{}
+	for i := 0; i < rs.retryConfig.Attempts-1; i++ {
+		results, err := underlyingBatchGetter.GetBatchWithParams(secretPaths, context)
+		if err != nil && r.IsRetryable(err) {
+			time.Sleep(rs.retryConfig.Interval)
+			continue
+		}
+		return results, err
+	}
+
+	results, err := underlyingBatchGetter.GetBatchWithParams(secretPaths, context)
+	if err != nil {
+		err = fmt.Errorf("%s (after %d retries)", err, rs.retryConfig.Attempts)
+	}
+
+	return results, err
+}

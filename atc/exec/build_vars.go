@@ -76,3 +76,25 @@ func (b *buildVariables) AddLocalVar(name string, val any, redact bool) {
 		b.tracker.Track(vars.Reference{Source: ".", Path: name}, val)
 	}
 }
+
+func (b *buildVariables) Prefetch(refs []vars.Reference) error {
+	prefetchRefs := make([]vars.Reference, 0, len(refs))
+	for _, ref := range refs {
+		if ref.Source == "." {
+			continue
+		}
+
+		prefetchRefs = append(prefetchRefs, ref)
+	}
+
+	if len(prefetchRefs) == 0 {
+		return nil
+	}
+
+	prefetcher, ok := b.parentScope.(vars.VariablesPrefetcher)
+	if !ok {
+		return nil
+	}
+
+	return prefetcher.Prefetch(prefetchRefs)
+}
