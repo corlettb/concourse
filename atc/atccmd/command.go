@@ -279,6 +279,9 @@ type RunCommand struct {
 	DefaultPutTimeout  time.Duration `long:"default-put-timeout" description:"Default timeout of put steps"`
 	DefaultTaskTimeout time.Duration `long:"default-task-timeout" description:"Default timeout of task steps"`
 
+	ResourceTypeCacheRootPath  string `long:"resource-type-cache-root-path" description:"Absolute worker host path mounted into custom resource type check/get/put containers for local caching."`
+	ResourceTypeCacheMountPath string `long:"resource-type-cache-mount-path" default:"/mnt/cache" description:"Path inside custom resource type check/get/put containers where the resource type cache root path will be mounted."`
+
 	NumGoroutineThreshold int `long:"num-goroutine-threshold" description:"When number of goroutines reaches to this threshold, then slow down current ATC. This helps distribute workloads across ATCs evenly."`
 
 	DBNotificationBusQueueSize int `long:"db-notification-bus-queue-size" default:"10000" description:"DB notification bus queue size, default is 10000. If UI often misses loading running build logs, then consider to increase the queue size."`
@@ -563,6 +566,8 @@ func (cmd *RunCommand) Runner(positionalArguments []string) (ifrit.Runner, error
 	atc.DefaultWebhookInterval = cmd.ResourceWithWebhookCheckingInterval
 	atc.DefaultResourceTypeInterval = cmd.ResourceTypeCheckingInterval
 	atc.DisableRedactSecrets = cmd.DisableRedactSecrets
+	atc.ResourceTypeCacheRootPath = cmd.ResourceTypeCacheRootPath
+	atc.ResourceTypeCacheMountPath = cmd.ResourceTypeCacheMountPath
 
 	if cmd.FeatureFlags.EnablePipelineInstances {
 		commandSession.Info("deprecated", lager.Data{

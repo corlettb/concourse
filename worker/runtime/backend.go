@@ -353,6 +353,11 @@ func (b *GardenBackend) createContainer(ctx context.Context, gdnSpec garden.Cont
 		return nil, fmt.Errorf("getting uid and gid maps: %w", err)
 	}
 
+	err = ensureHostBindMountSources(gdnSpec.BindMounts)
+	if err != nil {
+		return nil, fmt.Errorf("ensure host bind mount sources: %w", err)
+	}
+
 	oci, err := bespec.OciSpec(b.initBinPath, b.seccompProfile, b.seccompProfileFuse, b.ociHooks, b.privilegedMode, gdnSpec, maxUid, maxGid, b.allowedDevices)
 	if err != nil {
 		return nil, fmt.Errorf("garden spec to oci spec: %w", err)
@@ -370,6 +375,25 @@ func (b *GardenBackend) createContainer(ctx context.Context, gdnSpec garden.Cont
 		return nil, fmt.Errorf("convert properties to labels: %w", err)
 	}
 	return b.client.NewContainer(ctx, gdnSpec.Handle, labels, oci)
+}
+
+func ensureHostBindMountSources(bindMounts []garden.BindMount) error {
+	for _, bindMount := range bindMounts {
+		if bindMount.Origin != garden.BindMountOriginHost {
+			continue
+		}
+
+		if bindMount.SrcPath == "" {
+			continue
+		}
+
+		err := os.MkdirAll(bindMount.SrcPath, 0755)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (b *GardenBackend) startTask(ctx context.Context, cont containerd.Container, hermetic bool) error {

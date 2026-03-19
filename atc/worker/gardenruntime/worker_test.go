@@ -1154,6 +1154,36 @@ var _ = Describe("Garden Worker", func() {
 		})
 	})
 
+	Test("resource type cache bind mount", func() {
+		scenario := Setup(
+			workertest.WithWorkers(
+				grt.NewWorker("worker"),
+			),
+		)
+		worker := scenario.Worker("worker")
+
+		container, _, err := worker.FindOrCreateContainer(
+			ctx,
+			db.NewFixedHandleContainerOwner("my-handle"),
+			db.ContainerMetadata{},
+			runtime.ContainerSpec{
+				ImageSpec: runtime.ImageSpec{
+					ImageURL: "raw:///img/rootfs",
+				},
+				Dir:                       "/workdir",
+				ResourceTypeCacheHostPath: "/mnt/concourse_cache",
+				ResourceTypeCacheMountPath: "/mnt/cache",
+			},
+			delegate,
+		)
+		Expect(err).ToNot(HaveOccurred())
+
+		cacheMount := bindMount(container, "/mnt/cache")
+		Expect(cacheMount.SrcPath).To(Equal("/mnt/concourse_cache"))
+		Expect(cacheMount.Mode).To(Equal(garden.BindMountModeRW))
+		Expect(cacheMount.Origin).To(Equal(garden.BindMountOriginHost))
+	})
+
 	Test("privileged image produces privileged volumes", func() {
 		imageVolume := grt.NewVolume("image-volume").WithContent(runtimetest.VolumeContent{
 			"metadata.json": grt.ImageMetadataFile(gardenruntime.ImageMetadata{}),

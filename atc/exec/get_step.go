@@ -195,6 +195,12 @@ func (step *GetStep) run(ctx context.Context, state RunState, delegate GetDelega
 
 		CertsBindMount: true,
 	}
+	configureResourceTypeCache(
+		&containerSpec,
+		step.metadata.TeamName,
+		step.plan.Type,
+		step.plan.TypeImage.GetPlan != nil,
+	)
 	tracing.Inject(ctx, &containerSpec)
 
 	resourceCache, err := step.resourceCacheFactory.FindOrCreateResourceCache(

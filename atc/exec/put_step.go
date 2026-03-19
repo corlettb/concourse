@@ -178,6 +178,12 @@ func (step *PutStep) run(ctx context.Context, state RunState, delegate PutDelega
 
 		CertsBindMount: true,
 	}
+	configureResourceTypeCache(
+		&containerSpec,
+		step.metadata.TeamName,
+		step.plan.Type,
+		step.plan.TypeImage.GetPlan != nil,
+	)
 	tracing.Inject(ctx, &containerSpec)
 
 	owner := db.NewBuildStepContainerOwner(step.metadata.BuildID, step.planID, step.metadata.TeamID)

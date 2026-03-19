@@ -124,6 +124,14 @@ type ContainerSpec struct {
 	// volume onto the container.
 	CertsBindMount bool
 
+	// ResourceTypeCacheHostPath is an optional worker host path to mount for
+	// resource type container-local caching.
+	ResourceTypeCacheHostPath string
+
+	// ResourceTypeCacheMountPath is the container path where
+	// ResourceTypeCacheHostPath will be mounted when set.
+	ResourceTypeCacheMountPath string
+
 	// Hermetic indicates whether or not the container has external network access.
 	Hermetic bool
 }

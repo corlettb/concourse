@@ -51,6 +51,8 @@ services:
       CONCOURSE_CLUSTER_NAME: dev
       CONCOURSE_ENABLE_CACHE_STREAMED_VOLUMES: "true"
       CONCOURSE_ENABLE_RESOURCE_CAUSALITY: "true"
+      CONCOURSE_RESOURCE_TYPE_CACHE_ROOT_PATH: /mnt/concourse_cache
+      CONCOURSE_RESOURCE_TYPE_CACHE_MOUNT_PATH: /mnt/cache
 
   worker:
     build: .
@@ -66,7 +68,9 @@ services:
     ports:
       - 7777:7777
       - 7788:7788
-    volumes: ["./hack/keys:/concourse-keys"]
+    volumes:
+      - ./hack/keys:/concourse-keys
+      - ./tmp/resource-type-cache:/mnt/concourse_cache
     stop_signal: SIGUSR2
     environment:
       CONCOURSE_RUNTIME: containerd

@@ -267,6 +267,12 @@ func (step *CheckStep) runCheck(
 
 		CertsBindMount: true,
 	}
+	configureResourceTypeCache(
+		&containerSpec,
+		step.metadata.TeamName,
+		step.plan.Type,
+		step.plan.TypeImage.GetPlan != nil,
+	)
 	tracing.Inject(ctx, &containerSpec)
 
 	containerOwner := step.containerOwner(delegate, resourceConfig)

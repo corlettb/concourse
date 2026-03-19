@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -190,6 +191,37 @@ func (s *BackendSuite) TestCreateContainerSetsHandle() {
 	s.NoError(err)
 
 	s.Equal("handle", cont.Handle())
+}
+
+func (s *BackendSuite) TestCreateCreatesMissingHostBindMountSourceDirectory() {
+	fakeTask := new(libcontainerdfakes.FakeTask)
+	fakeContainer := new(libcontainerdfakes.FakeContainer)
+
+	fakeContainer.IDReturns("handle")
+	fakeContainer.NewTaskReturns(fakeTask, nil)
+
+	s.client.NewContainerReturns(fakeContainer, nil)
+
+	tempRoot := s.T().TempDir()
+	missingPath := tempRoot + "/main/wrapped-registry-image"
+
+	_, statErr := os.Stat(missingPath)
+	s.Error(statErr)
+
+	gdnSpec := minimumValidGdnSpec
+	gdnSpec.BindMounts = []garden.BindMount{{
+		SrcPath: missingPath,
+		DstPath: "/mnt/cache",
+		Mode:    garden.BindMountModeRW,
+		Origin:  garden.BindMountOriginHost,
+	}}
+
+	_, err := s.backend.Create(gdnSpec)
+	s.NoError(err)
+
+	info, err := os.Stat(missingPath)
+	s.NoError(err)
+	s.True(info.IsDir())
 }
 
 func (s *BackendSuite) TestCreateMaxContainersReached() {

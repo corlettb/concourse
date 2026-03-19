@@ -605,6 +605,15 @@ func (worker *Worker) getBindMounts(ctx context.Context, volumeMounts []runtime.
 		}
 	}
 
+	if spec.ResourceTypeCacheHostPath != "" && spec.ResourceTypeCacheMountPath != "" {
+		bindMounts = append(bindMounts, garden.BindMount{
+			SrcPath: spec.ResourceTypeCacheHostPath,
+			DstPath: spec.ResourceTypeCacheMountPath,
+			Mode:    garden.BindMountModeRW,
+			Origin:  garden.BindMountOriginHost,
+		})
+	}
+
 	return bindMounts, nil
 }
 
