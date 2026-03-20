@@ -1,0 +1,130 @@
+resources:
+- name: mock-check
+  type: mock
+  check_every: 1m
+  source:
+    log: "mock check source interpolation"
+    create_files:
+      check-param-01.txt: ((check-param01))
+      check-param-02.txt: ((check-param02))
+      check-param-03.txt: ((check-param03))
+      check-param-04.txt: ((check-param04))
+      check-param-05.txt: ((check-param05))
+      check-param-06.txt: ((check-param06))
+      check-param-07.txt: ((check-param07))
+      check-param-08.txt: ((check-param08))
+      check-param-09.txt: ((check-param09))
+      check-param-10.txt: ((check-param10))
+      check-param-11.txt: ((check-param11))
+      check-param-12.txt: ((check-param12))
+      check-param-13.txt: ((check-param13))
+      check-param-14.txt: ((check-param14))
+      check-param-15.txt: ((check-param15))
+      check-param-16.txt: ((check-param16))
+      check-param-17.txt: ((check-param17))
+      check-param-18.txt: ((check-param18))
+      check-param-19.txt: ((check-param19))
+      check-param-20.txt: ((check-param20))
+      check-param-21.txt: ((check-param21))
+      check-param-22.txt: ((check-param22))
+      check-param-23.txt: ((check-param23))
+      check-param-24.txt: ((check-param24))
+      check-param-25.txt: ((check-param25))
+      check-param-26.txt: ((check-param26))
+      check-param-27.txt: ((check-param27))
+      check-param-28.txt: ((check-param28))
+      check-param-29.txt: ((check-param29))
+      check-param-30.txt: ((check-param30))
+      check-param-31.txt: ((check-param31))
+      check-param-32.txt: ((check-param32))
+      check-param-33.txt: ((check-param33))
+      check-param-34.txt: ((check-param34))
+      check-param-35.txt: ((check-param35))
+      check-param-36.txt: ((check-param36))
+      check-param-37.txt: ((check-param37))
+      check-param-38.txt: ((check-param38))
+      check-param-39.txt: ((check-param39))
+      check-param-40.txt: ((check-param40))
+
+jobs:
+- name: show-ssm-prefetch
+  plan:
+  - get: mock-check
+    trigger: true
+  - task: print-params
+    config:
+      platform: linux
+      image_resource:
+        type: registry-image
+        source:
+          repository: busybox
+      params:
+        P01: ((param01))
+        P02: ((param02))
+        P03: ((param03))
+        P04: ((param04))
+        P05: ((param05))
+        P06: ((param06))
+        P07: ((param07))
+        P08: ((param08))
+        P09: ((param09))
+        P10: ((param10))
+        P11: ((param11))
+        P12: ((param12))
+        P13: ((param13))
+        P14: ((param14))
+        P15: ((param15))
+        P16: ((param16))
+        P17: ((param17))
+        P18: ((param18))
+        P19: ((param19))
+        P20: ((param20))
+        P21: ((param21))
+        P22: ((param22))
+        P23: ((param23))
+        P24: ((param24))
+        P25: ((param25))
+        P26: ((param26))
+        P27: ((param27))
+        P28: ((param28))
+        P29: ((param29))
+        P30: ((param30))
+        P31: ((param31))
+        P32: ((param32))
+        P33: ((param33))
+        P34: ((param34))
+        P35: ((param35))
+        P36: ((param36))
+        P37: ((param37))
+        P38: ((param38))
+        P39: ((param39))
+        P40: ((param40))
+        P41: ((param41))
+        P42: ((param42))
+        P43: ((param43))
+        P44: ((param44))
+        P45: ((param45))
+        P46: ((param46))
+        P47: ((param47))
+        P48: ((param48))
+        P49: ((param49))
+        P50: ((param50))
+        P51: ((param51))
+        P52: ((param52))
+        P53: ((param53))
+        P54: ((param54))
+        P55: ((param55))
+        P56: ((param56))
+        P57: ((param57))
+        P58: ((param58))
+        P59: ((param59))
+        P60: ((param60))
+      run:
+        path: sh
+        args:
+        - -ec
+        - |
+          echo "Loaded 60 SSM vars."
+          echo "P01=$P01"
+          echo "P30=$P30"
+          echo "P60=$P60"
